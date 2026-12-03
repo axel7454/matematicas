@@ -1,0 +1,663 @@
+<?php
+// CREAR CARPETAS AUTOMATICAMENTE
+
+$carpeta = "uploads/";
+
+if (!is_dir($carpeta)) {
+    mkdir($carpeta, 0777, true);
+}
+
+$archivoDatos = "artistas.json";
+
+// CREAR LOS 5 ARTISTAS VACIOS
+
+if (!file_exists($archivoDatos)) {
+
+    $artistas = [];
+
+    for ($i = 1; $i <= 5; $i++) {
+        $artistas[$i] = [
+            "nombre" => "",
+            "foto" => "",
+            "obras" => []
+        ];
+    }
+
+    file_put_contents(
+        $archivoDatos,
+        json_encode($artistas, JSON_PRETTY_PRINT)
+    );
+}
+
+// LEER LOS DATOS
+
+$artistas = json_decode(
+    file_get_contents($archivoDatos),
+    true
+);
+
+if (!is_array($artistas)) {
+    $artistas = [];
+}
+
+// MENSAJES
+
+$mensaje = "";
+
+// PROCESAR FORMULARIOS
+
+if ($_SERVER["REQUEST_METHOD"] == "POST") {
+
+    $id = isset($_POST["id"]) ? (int)$_POST["id"] : 0;
+
+    if (isset($artistas[$id])) {
+
+        $nombre = trim($_POST["nombre"] ?? "");
+
+        $artistas[$id]["nombre"] = $nombre;
+
+        // SUBIR FOTO DEL ARTISTA
+
+        if (
+            isset($_FILES["foto"]) &&
+            $_FILES["foto"]["error"] == 0
+        ) {
+
+            $extension = strtolower(
+                pathinfo($_FILES["foto"]["name"], PATHINFO_EXTENSION)
+            );
+
+            $permitidas = ["jpg", "jpeg", "png", "webp"];
+
+            if (
+                in_array($extension, $permitidas) &&
+                $_FILES["foto"]["size"] <= 5000000
+            ) {
+
+                $nombreFoto = "artista_" . $id . "_" .
+                    uniqid() . "." . $extension;
+
+                $destino = $carpeta . $nombreFoto;
+
+                if (move_uploaded_file(
+                    $_FILES["foto"]["tmp_name"],
+                    $destino
+                )) {
+                    $artistas[$id]["foto"] = $destino;
+                }
+
+            } else {
+                $mensaje = "La foto debe ser JPG, PNG o WEBP y pesar menos de 5 MB.";
+            }
+        }
+
+        // SUBIR TRABAJOS DEL ARTISTA
+
+        if (
+            isset($_FILES["obras"]) &&
+            isset($_FILES["obras"]["name"])
+        ) {
+
+            foreach ($_FILES["obras"]["name"] as $indice => $nombreOriginal) {
+
+                if ($_FILES["obras"]["error"][$indice] != 0) {
+                    continue;
+                }
+
+                $extension = strtolower(
+                    pathinfo($nombreOriginal, PATHINFO_EXTENSION)
+                );
+
+                $permitidas = ["jpg", "jpeg", "png", "webp", "gif"];
+
+                if (
+                    in_array($extension, $permitidas) &&
+                    $_FILES["obras"]["size"][$indice] <= 10000000
+                ) {
+
+                    $nombreObra = "obra_" . $id . "_" .
+                        uniqid() . "." . $extension;
+
+                    $destinoObra = $carpeta . $nombreObra;
+
+                    if (move_uploaded_file(
+                        $_FILES["obras"]["tmp_name"][$indice],
+                        $destinoObra
+                    )) {
+
+                        $artistas[$id]["obras"][] = $destinoObra;
+
+                    }
+                }
+            }
+        }
+
+        // GUARDAR LOS CAMBIOS
+
+        file_put_contents(
+            $archivoDatos,
+            json_encode($artistas, JSON_PRETTY_PRINT)
+        );
+
+        if ($mensaje == "") {
+            $mensaje = "¡Los datos se guardaron correctamente!";
+        }
+    }
+}
+
+?>
+
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+
+<meta charset="UTF-8">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Mi Galería de Arte</title>
+
+<style>
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: Arial, sans-serif;
+    background: #f8f5ef;
+    color: #27231f;
+}
+
+/* MENU */
+
+nav {
+    background: white;
+    padding: 22px 6%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 15px;
+    box-shadow: 0 2px 10px #0001;
+}
+
+.logo {
+    font-family: Georgia, serif;
+    font-size: 27px;
+    font-weight: bold;
+}
+
+nav a {
+    text-decoration: none;
+    color: #333;
+    margin-left: 20px;
+}
+
+nav a:hover {
+    color: #b77928;
+}
+
+/* PORTADA */
+
+.hero {
+    min-height: 390px;
+    background:
+        linear-gradient(#0009, #0009),
+        url("https://images.unsplash.com/photo-1579783902614-a3fb3927b6a5?w=1600")
+        center/cover;
+
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    color: white;
+    padding: 30px;
+}
+
+.hero h1 {
+    font-family: Georgia, serif;
+    font-size: 58px;
+    margin-bottom: 15px;
+}
+
+.hero p {
+    font-size: 19px;
+    margin-bottom: 25px;
+}
+
+.boton {
+    display: inline-block;
+    text-decoration: none;
+    color: white;
+    border: 1px solid #d99a39;
+    padding: 13px 28px;
+    border-radius: 30px;
+    transition: 0.3s;
+}
+
+.boton:hover {
+    background: #b77928;
+}
+
+/* SECCION */
+
+.seccion {
+    padding: 60px 5%;
+    text-align: center;
+}
+
+.seccion h2 {
+    font-family: Georgia, serif;
+    font-size: 38px;
+    margin-bottom: 15px;
+}
+
+.descripcion {
+    color: #777;
+    margin-bottom: 40px;
+}
+
+/* MENSAJE */
+
+.mensaje {
+    background: #e1f4e4;
+    color: #24733a;
+    padding: 15px;
+    margin: 20px auto;
+    max-width: 700px;
+    border-radius: 10px;
+}
+
+/* ARTISTAS */
+
+.gallery {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+    gap: 25px;
+    max-width: 1250px;
+    margin: auto;
+}
+
+.art-card {
+    background: white;
+    border-radius: 14px;
+    overflow: hidden;
+    box-shadow: 0 4px 15px #0001;
+    transition: 0.3s;
+}
+
+.art-card:hover {
+    transform: translateY(-5px);
+}
+
+.foto-artista {
+    width: 100%;
+    height: 250px;
+    object-fit: cover;
+    background: #e9e3d9;
+}
+
+.sin-foto {
+    height: 250px;
+    background: #e9e3d9;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    color: #888;
+    font-size: 20px;
+}
+
+.art-info {
+    padding: 22px;
+}
+
+.art-info h3 {
+    font-family: Georgia, serif;
+    font-size: 24px;
+    margin-bottom: 20px;
+}
+
+/* FORMULARIOS */
+
+label {
+    display: block;
+    text-align: left;
+    font-size: 14px;
+    font-weight: bold;
+    margin: 14px 0 7px;
+}
+
+input[type="text"],
+input[type="file"] {
+    width: 100%;
+    padding: 11px;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    background: #fafafa;
+}
+
+input[type="file"] {
+    font-size: 12px;
+}
+
+button {
+    width: 100%;
+    padding: 13px;
+    margin-top: 18px;
+    border: none;
+    border-radius: 25px;
+    background: #aa752e;
+    color: white;
+    font-size: 15px;
+    cursor: pointer;
+}
+
+button:hover {
+    background: #80521c;
+}
+
+/* OBRAS */
+
+.obras {
+    border-top: 1px solid #eee;
+    margin-top: 25px;
+    padding-top: 20px;
+}
+
+.obras h4 {
+    font-family: Georgia, serif;
+    font-size: 19px;
+    margin-bottom: 15px;
+}
+
+.galeria-obras {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+}
+
+.galeria-obras img {
+    width: 100%;
+    height: 120px;
+    object-fit: cover;
+    border-radius: 8px;
+}
+
+/* SOBRE NOSOTROS */
+
+.sobre {
+    background: #eee8dd;
+    padding: 65px 20px;
+    text-align: center;
+}
+
+.sobre h2 {
+    font-family: Georgia, serif;
+    font-size: 35px;
+    margin-bottom: 20px;
+}
+
+.sobre p {
+    max-width: 650px;
+    margin: auto;
+    line-height: 1.8;
+    color: #666;
+}
+
+/* FOOTER */
+
+footer {
+    background: #211e1b;
+    color: white;
+    padding: 35px;
+    text-align: center;
+}
+
+footer p {
+    margin: 8px;
+}
+
+@media(max-width: 600px) {
+
+    nav {
+        justify-content: center;
+    }
+
+    nav a {
+        margin: 5px;
+    }
+
+    .hero h1 {
+        font-size: 38px;
+    }
+
+    .seccion h2 {
+        font-size: 30px;
+    }
+
+}
+
+</style>
+
+</head>
+
+<body>
+
+<!-- MENU -->
+
+<nav>
+
+    <div class="logo">
+        🎨 Mi Galería
+    </div>
+
+    <div>
+        <a href="#inicio">Inicio</a>
+        <a href="#artistas">Artistas</a>
+        <a href="#sobre">Sobre nosotros</a>
+    </div>
+
+</nav>
+
+<!-- PORTADA -->
+
+<header class="hero" id="inicio">
+
+    <div>
+
+        <h1>Galería de Arte</h1>
+
+        <p>
+            Un espacio para compartir, descubrir y disfrutar el arte.
+        </p>
+
+        <a href="#artistas" class="boton">
+            Explorar galería ↓
+        </a>
+
+    </div>
+
+</header>
+
+<!-- ARTISTAS -->
+
+<section class="seccion" id="artistas">
+
+    <h2>Nuestros Artistas</h2>
+
+    <p class="descripcion">
+        Conocé a nuestros artistas y descubrí sus trabajos.
+    </p>
+
+    <?php if ($mensaje != ""): ?>
+
+        <div class="mensaje">
+            <?php echo htmlspecialchars($mensaje); ?>
+        </div>
+
+    <?php endif; ?>
+
+    <div class="gallery">
+
+        <?php foreach ($artistas as $id => $artista): ?>
+
+            <article class="art-card">
+
+                <!-- FOTO -->
+
+                <?php if (
+                    !empty($artista["foto"]) &&
+                    file_exists($artista["foto"])
+                ): ?>
+
+                    <img
+                        class="foto-artista"
+                        src="<?php echo htmlspecialchars($artista["foto"]); ?>"
+                        alt="Foto del artista"
+                    >
+
+                <?php else: ?>
+
+                    <div class="sin-foto">
+                        🎨 Foto del artista
+                    </div>
+
+                <?php endif; ?>
+
+                <div class="art-info">
+
+                    <!-- NOMBRE -->
+
+                    <h3>
+                        <?php
+                        echo htmlspecialchars(
+                            $artista["nombre"] ?: "Artista " . $id
+                        );
+                        ?>
+                    </h3>
+
+                    <!-- FORMULARIO PARA CARGAR -->
+
+                    <form method="POST" enctype="multipart/form-data">
+
+                        <input
+                            type="hidden"
+                            name="id"
+                            value="<?php echo $id; ?>"
+                        >
+
+                        <label>Nombre del artista</label>
+
+                        <input
+                            type="text"
+                            name="nombre"
+                            placeholder="Escribí el nombre..."
+                            value="<?php echo htmlspecialchars($artista["nombre"]); ?>"
+                        >
+
+                        <label>Foto del artista</label>
+
+                        <input
+                            type="file"
+                            name="foto"
+                            accept=".jpg,.jpeg,.png,.webp"
+                        >
+
+                        <label>Subir sus trabajos</label>
+
+                        <input
+                            type="file"
+                            name="obras[]"
+                            accept=".jpg,.jpeg,.png,.webp,.gif"
+                            multiple
+                        >
+
+                        <button type="submit">
+                            Guardar artista y obras
+                        </button>
+
+                    </form>
+
+                    <!-- MOSTRAR OBRAS -->
+
+                    <div class="obras">
+
+                        <h4>
+                            Sus trabajos
+                            (<?php echo count($artista["obras"]); ?>)
+                        </h4>
+
+                        <?php if (!empty($artista["obras"])): ?>
+
+                            <div class="galeria-obras">
+
+                                <?php foreach ($artista["obras"] as $obra): ?>
+
+                                    <?php if (file_exists($obra)): ?>
+
+                                        <img
+                                            src="<?php echo htmlspecialchars($obra); ?>"
+                                            alt="Obra de arte"
+                                        >
+
+                                    <?php endif; ?>
+
+                                <?php endforeach; ?>
+
+                            </div>
+
+                        <?php else: ?>
+
+                            <p style="color:#999; font-size:13px;">
+                                Todavía no hay obras cargadas.
+                            </p>
+
+                        <?php endif; ?>
+
+                    </div>
+
+                </div>
+
+            </article>
+
+        <?php endforeach; ?>
+
+    </div>
+
+</section>
+
+<!-- SOBRE NOSOTROS -->
+
+<section class="sobre" id="sobre">
+
+    <h2>Sobre nuestra galería</h2>
+
+    <p>
+        Somos un espacio dedicado a compartir la belleza del arte,
+        conocer nuevos artistas y mostrar diferentes formas de
+        expresión artística. Cada obra tiene una historia y acá
+        queremos compartirla con todos.
+    </p>
+
+</section>
+
+<!-- PIE DE PAGINA -->
+
+<footer>
+
+    <p>🎨 Mi Galería de Arte</p>
+
+    <p>
+        El arte nos inspira, nos conecta y nos hace soñar.
+    </p>
+
+    <p>© 2026 - Todos los derechos reservados</p>
+
+</footer>
+
+</body>
+</html>
